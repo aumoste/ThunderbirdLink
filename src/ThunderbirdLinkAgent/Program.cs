@@ -61,6 +61,7 @@ internal sealed class AgentContext : ApplicationContext
     private SettingsForm? _form;
     private Icon? _currentIcon;
     private readonly UpdateService _updater = new();
+    private static readonly string AgentVersion = typeof(AgentContext).Assembly.GetName().Version?.ToString(3) ?? "inconnue";
 
     public AgentContext(AgentSettings settings)
     {
@@ -81,7 +82,7 @@ internal sealed class AgentContext : ApplicationContext
         _tray = new NotifyIcon
         {
             Icon = _currentIcon,
-            Text = "Thunderbird Link Agent — démarrage",
+            Text = "TLink v" + AgentVersion + " | démarrage",
             ContextMenuStrip = menu,
             Visible = true
         };
@@ -102,7 +103,7 @@ internal sealed class AgentContext : ApplicationContext
         if (_tray.ContextMenuStrip?.IsDisposed == false)
         {
             _statusItem.Text = "État : " + value;
-            _tray.Text = "Thunderbird Link Agent — " + value;
+            _tray.Text = "TLink v" + AgentVersion + " | " + value;
 
             var newIcon = StatusIcon.Create(color);
             var oldIcon = _currentIcon;
