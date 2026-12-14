@@ -29,8 +29,8 @@ jobs:
       - name: Publish self-contained Windows executable
         shell: pwsh
         run: |
-          dotnet publish ThunderbirdLinkAgent/ThunderbirdLinkAgent.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
-          Copy-Item "ThunderbirdLinkAgent/bin/Release/net8.0-windows/win-x64/publish/ThunderbirdLinkAgent.exe" "ThunderbirdLinkAgent-win-x64.exe"
+          dotnet publish tla020/ThunderbirdLinkAgent/ThunderbirdLinkAgent.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
+          Copy-Item "tla020/ThunderbirdLinkAgent/bin/Release/net8.0-windows/win-x64/publish/ThunderbirdLinkAgent.exe" "ThunderbirdLinkAgent-win-x64.exe"
 
       - name: Create SHA-256 checksum
         shell: pwsh
