@@ -21,7 +21,9 @@ jobs:
       - name: Extract Windows agent sources
         shell: pwsh
         run: |
-          Expand-Archive -Path "source/ThunderbirdLinkAgent-0.2.0-source.zip" -DestinationPath "."
+          choco install 7zip -y --no-progress
+          & "$env:ProgramFiles\7-Zip\7z.exe" x "source/ThunderbirdLinkAgent-0.2.0-source.zip" "-o." -y
+          if ($LASTEXITCODE -ne 0) { throw "Extraction de l'archive source impossible." }
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -32,6 +34,7 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish tla020/ThunderbirdLinkAgent/ThunderbirdLinkAgent.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
+          if ($LASTEXITCODE -ne 0) { throw "Compilation .NET échouée." }
           Copy-Item "tla020/ThunderbirdLinkAgent/bin/Release/net8.0-windows/win-x64/publish/ThunderbirdLinkAgent.exe" "ThunderbirdLinkAgent-win-x64.exe"
 
       - name: Create SHA-256 checksum
