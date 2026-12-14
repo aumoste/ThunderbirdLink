@@ -387,8 +387,6 @@ internal sealed class LinkClient : IDisposable
         }
         catch { try { File.Delete(target); } catch { } throw; }
     }
-        }
-    }
 
     public static void OpenUrl(string value, string browserPath)
     {
