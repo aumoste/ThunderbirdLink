@@ -602,3 +602,4 @@ internal sealed class UpdateService
         Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + scriptPath + "\"") { UseShellExecute = false, CreateNoWindow = true });
     }
 }
+
