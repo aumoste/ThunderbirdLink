@@ -394,10 +394,13 @@ internal sealed class SettingsForm : Form
 {
     private readonly AgentSettings _settings;
     private readonly Func<Task> _save;
+    private readonly UpdateService _updater = new();
     private readonly TextBox _server = new();
     private readonly TextBox _device = new();
     private readonly TextBox _token = new();
     private readonly TextBox _browser = new();
+    private readonly Label _versionInfo = new() { AutoSize = true, Text = "Vérification de la version disponible…" };
+    private readonly Button _checkVersion = new() { Text = "Vérifier", AutoSize = true };
     private readonly CheckBox _startup = new() { Text = "Démarrer automatiquement avec Windows", AutoSize = true };
     private readonly CheckBox _updates = new() { Text = "Rechercher automatiquement les mises à jour", AutoSize = true };
 
@@ -406,8 +409,8 @@ internal sealed class SettingsForm : Form
         _settings = settings;
         _save = save;
         Text = "Thunderbird Link Agent — Paramètres";
-        Width = 650;
-        Height = 350;
+        Width = 680;
+        Height = 410;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -417,7 +420,7 @@ internal sealed class SettingsForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(14),
             ColumnCount = 2,
-            RowCount = 7
+            RowCount = 8
         };
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 165));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -440,12 +443,19 @@ internal sealed class SettingsForm : Form
         table.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
         table.Controls.Add(_updates, 1, 5);
 
+        var versionPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+        versionPanel.Controls.Add(_versionInfo);
+        versionPanel.Controls.Add(_checkVersion);
+        table.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        table.Controls.Add(new Label { Text = "Version", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 6);
+        table.Controls.Add(versionPanel, 1, 6);
+
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         var saveButton = new Button { Text = "Enregistrer", AutoSize = true };
         var closeButton = new Button { Text = "Fermer", AutoSize = true };
         buttons.Controls.Add(saveButton);
         buttons.Controls.Add(closeButton);
-        table.Controls.Add(buttons, 1, 6);
+        table.Controls.Add(buttons, 1, 7);
 
         saveButton.Click += async (_, _) =>
         {
@@ -460,6 +470,38 @@ internal sealed class SettingsForm : Form
             MessageBox.Show("Paramètres enregistrés.", "Thunderbird Link Agent");
         };
         closeButton.Click += (_, _) => Close();
+        _checkVersion.Click += async (_, _) => await RefreshVersionInfo();
+        Shown += async (_, _) => await RefreshVersionInfo();
+    }
+
+    private async Task RefreshVersionInfo()
+    {
+        _checkVersion.Enabled = false;
+        _versionInfo.Text = "Recherche…";
+        try
+        {
+            var installed = typeof(SettingsForm).Assembly.GetName().Version?.ToString(3) ?? "inconnue";
+            var release = await _updater.GetLatestReleaseAsync();
+            if (release is null || !Version.TryParse(release.Version.TrimStart('v'), out var latest))
+            {
+                _versionInfo.Text = $"Installée : {installed} — aucune version publiée";
+                return;
+            }
+
+            var current = Version.TryParse(installed, out var parsed) ? parsed : new Version(0, 0);
+            _versionInfo.Text = latest > current
+                ? $"Installée : {installed} — disponible : {latest}"
+                : $"Installée : {installed} — à jour";
+        }
+        catch
+        {
+            var installed = typeof(SettingsForm).Assembly.GetName().Version?.ToString(3) ?? "inconnue";
+            _versionInfo.Text = $"Installée : {installed} — vérification impossible";
+        }
+        finally
+        {
+            _checkVersion.Enabled = true;
+        }
     }
 
     private static void AddRow(TableLayoutPanel table, int row, string label, Control control)
