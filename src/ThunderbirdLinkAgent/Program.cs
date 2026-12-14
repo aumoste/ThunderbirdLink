@@ -345,14 +345,47 @@ internal sealed class LinkClient : IDisposable
 
             using var message = JsonDocument.Parse(stream.ToArray());
             var root = message.RootElement;
-            if (root.TryGetProperty("type", out var type) &&
-                type.GetString() == "open_url" &&
-                root.TryGetProperty("url", out var urlElement) &&
-                urlElement.GetString() is string url)
+            if (root.TryGetProperty("type", out var type) && type.GetString() == "open_url" &&
+                root.TryGetProperty("url", out var urlElement) && urlElement.GetString() is string url)
             {
                 OpenUrl(url, _settings.BrowserPath);
             }
+            else if (root.TryGetProperty("type", out type) && type.GetString() == "open_attachment" &&
+                     root.TryGetProperty("attachment_id", out var attachmentElement) &&
+                     attachmentElement.GetString() is string attachmentId)
+            {
+                await DownloadAndOpenAttachmentAsync(attachmentId, cancellationToken);
+            }
         }
+    }
+
+    private static readonly HttpClient AttachmentHttp = new() { Timeout = TimeSpan.FromMinutes(3) };
+
+    private async Task DownloadAndOpenAttachmentAsync(string attachmentId, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(_settings.ServerAddress.Trim(), UriKind.Absolute, out var baseUri)) return;
+        var downloadUri = new UriBuilder(baseUri) { Path = "/api/attachments/" + Uri.EscapeDataString(attachmentId), Query = "", Fragment = "" }.Uri;
+        using var request = new HttpRequestMessage(HttpMethod.Get, downloadUri);
+        request.Headers.Add("X-Device-Id", _settings.DeviceId);
+        request.Headers.Add("X-Device-Token", _settings.Token);
+        using var response = await AttachmentHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var suppliedName = response.Content.Headers.ContentDisposition?.FileNameStar ?? response.Content.Headers.ContentDisposition?.FileName ?? "piece-jointe";
+        suppliedName = suppliedName.Trim('"');
+        var safeName = Path.GetFileName(suppliedName);
+        foreach (var invalid in Path.GetInvalidFileNameChars()) safeName = safeName.Replace(invalid, '_');
+        if (string.IsNullOrWhiteSpace(safeName)) safeName = "piece-jointe";
+        var folder = Path.Combine(Path.GetTempPath(), "ThunderbirdLinkAgent", "Attachments");
+        Directory.CreateDirectory(folder);
+        var target = Path.Combine(folder, Guid.NewGuid().ToString("N") + "_" + safeName);
+        await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await response.Content.CopyToAsync(output, cancellationToken);
+        try
+        {
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            _ = Task.Run(async () => { await Task.Delay(TimeSpan.FromHours(24)); try { File.Delete(target); } catch { } });
+        }
+        catch { try { File.Delete(target); } catch { } throw; }
     }
 
     public static void OpenUrl(string value, string browserPath)
@@ -541,7 +574,7 @@ internal sealed class UpdateService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient();
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ThunderbirdLinkAgent/0.2.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ThunderbirdLinkAgent/0.3.0");
         client.Timeout = TimeSpan.FromMinutes(5);
         return client;
     }
