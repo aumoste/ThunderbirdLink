@@ -16,3 +16,9 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Build Windows agent
         run: dotnet publish src/ThunderbirdLinkAgent/ThunderbirdLinkAgent.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
+      - name: Upload compiled agent
+        uses: actions/upload-artifact@v4
+        with:
+          name: ThunderbirdLinkAgent-0.3.0-preview
+          path: src/ThunderbirdLinkAgent/bin/Release/net8.0-windows/win-x64/publish/ThunderbirdLinkAgent.exe
+          if-no-files-found: error
